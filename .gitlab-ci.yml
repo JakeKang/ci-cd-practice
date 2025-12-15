@@ -1,0 +1,66 @@
+image: node:22-alpine
+
+stages:
+  - quality
+  - build
+
+before_script:
+  - echo "🚀 파이프라인 시작"
+  - echo "📍 환경 - Node $(node -v)"
+  - npm install -g pnpm@latest
+  - echo "✅ pnpm $(pnpm -v) 준비 완료"
+  - pnpm config set store-dir .pnpm-store
+
+cache:
+  key: ${CI_COMMIT_REF_SLUG}
+  paths:
+    - node_modules/
+    - .pnpm-store/
+
+quality:lint:
+  stage: quality
+  script:
+    - echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+    - echo "🔍 코드 품질 검사"
+    - echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+    - pnpm install --frozen-lockfile
+    - echo "📝 ESLint 검사 중..."
+    - pnpm lint
+    - echo "🎨 Prettier 검사 중..."
+    - pnpm format:check
+    - echo "✅ 품질 검사 통과!"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "develop"'
+
+quality:types:
+  stage: quality
+  script:
+    - echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+    - echo "🔍 타입 검사"
+    - echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+    - pnpm install --frozen-lockfile
+    - echo "🔎 TypeScript 검사 중..."
+    - pnpm type-check
+    - echo "✅ 타입 검사 통과!"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "develop"'
+
+build:
+  stage: build
+  script:
+    - echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+    - echo "🏗️  프로덕션 빌드"
+    - echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+    - pnpm install --frozen-lockfile
+    - pnpm build
+    - echo ""
+    - echo "📊 빌드 정보"
+    - du -sh dist/
+    - echo ""
+    - echo "✅ 빌드 완료!"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "develop"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
